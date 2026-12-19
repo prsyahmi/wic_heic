@@ -61,7 +61,7 @@ HRESULT RegisterDecoder(const std::wstring& dllPath)
 		regDecoder.CreateValue("ContainerFormat", S_GUID_ContainerFormatHEIC);
 		regDecoder.CreateValue("Description", "HEIC Image Decoder");
 		regDecoder.CreateValue("FriendlyName", "HEIC Image Decoder");
-		regDecoder.CreateValue("FileExtensions", ".heic");
+		regDecoder.CreateValue("FileExtensions", ".heic,.heif,.hif");
 		regDecoder.CreateValue("MimeTypes", "image/heic");
 		regDecoder.CreateValue("SpecVersion", "1.0.0.0");
 		regDecoder.CreateValue("Vendor", S_GUID_VendorPrsyahmi);
@@ -244,12 +244,18 @@ HRESULT RegisterFiletype(const std::wstring& dllPath)
 		regInstance.CreateKeyTree(HKEY_CLASSES_ROOT, ".heifs");
 		regInstance.CreateValue("ContentType", "image/heif-sequence");
 		regInstance.CreateValue("PerceivedType", "image");
+		
+		// Canon cameras save HEIF stills with the .hif extension
+		regInstance.CreateKeyTree(HKEY_CLASSES_ROOT, ".hif");
+		regInstance.CreateValue("ContentType", "image/heif");
+		regInstance.CreateValue("PerceivedType", "image");
 
 		regDecoder.CreateKeyTree(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\KindMap");
 		regDecoder.CreateValue(".heic", "picture");
 		regDecoder.CreateValue(".heics", "picture");
 		regDecoder.CreateValue(".heif", "picture");
 		regDecoder.CreateValue(".heifs", "picture");
+		regDecoder.CreateValue(".hif", "picture");
 
 		// Integration with the Windows Thumbnail Cache
 		regInstance.CreateKeyTree(HKEY_CLASSES_ROOT, "SystemFileAssociations\\.heic\\ShellEx\\{e357fccd-a995-4576-b01f-234630154e96}");
@@ -259,6 +265,8 @@ HRESULT RegisterFiletype(const std::wstring& dllPath)
 		regInstance.CreateKeyTree(HKEY_CLASSES_ROOT, "SystemFileAssociations\\.heif\\ShellEx\\{e357fccd-a995-4576-b01f-234630154e96}");
 		regInstance.CreateValue("", "{C7657C4A-9F68-40fa-A4DF-96BC08EB3551}");
 		regInstance.CreateKeyTree(HKEY_CLASSES_ROOT, "SystemFileAssociations\\.heifs\\ShellEx\\{e357fccd-a995-4576-b01f-234630154e96}");
+		regInstance.CreateValue("", "{C7657C4A-9F68-40fa-A4DF-96BC08EB3551}");
+		regInstance.CreateKeyTree(HKEY_CLASSES_ROOT, "SystemFileAssociations\\.hif\\ShellEx\\{e357fccd-a995-4576-b01f-234630154e96}");
 		regInstance.CreateValue("", "{C7657C4A-9F68-40fa-A4DF-96BC08EB3551}");
 	}
 	catch (const HeicException& ex)
