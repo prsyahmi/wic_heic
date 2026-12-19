@@ -268,37 +268,12 @@ HRESULT STDMETHODCALLTYPE CHeicBitmapFrameDecode::GetThumbnail(__RPC__deref_out_
 	try
 	{
 		DbgLog("Frame::GetThumbnail@1");
-		int index = 0;
 
 		if (!ppIThumbnail) {
 			return E_POINTER;
 		}
 
-		std::vector<heif_item_id> ids = m_Handle.get_list_of_thumbnail_IDs();
-		if (!ids.size()) {
-			return WINCODEC_ERR_CODECNOTHUMBNAIL;
-		}
-
-		heif::ImageHandle thumbHandle = m_Handle.get_thumbnail(ids[index]);
-		if (thumbHandle.empty()) {
-			return WINCODEC_ERR_CODECNOTHUMBNAIL;
-		}
-
-		DbgLog("GetThumbnail@handle: hasAlpha=%d, chromaBpp=%d, lumaBpp=%d, width=%d, height=%d, primary=%d",
-			thumbHandle.has_alpha_channel(),
-			thumbHandle.get_chroma_bits_per_pixel(),
-			thumbHandle.get_luma_bits_per_pixel(),
-			thumbHandle.get_width(),
-			thumbHandle.get_height(),
-			thumbHandle.is_primary_image()
-		);
-
-		CHeicBitmapFrameDecode* decoder = new(std::nothrow) CHeicBitmapFrameDecode(m_pDecoder, thumbHandle);
-		if (!decoder) {
-			return E_OUTOFMEMORY;
-		}
-
-		*ppIThumbnail = decoder;
+		return CreateThumbnail(m_pDecoder, m_Handle, ppIThumbnail);
 	}
 	catch (const heif::Error& ex)
 	{
@@ -343,3 +318,41 @@ void CHeicBitmapFrameDecode::DecodeImage()
 	m_Decoded = true;
 }
 
+// Embedded thumbnails can be coded differently from the main image: Sony files,
+// for example, carry a JPEG preview (no JPEG decoder is built in) and HEVC previews
+// whose coded size differs from the size signalled in the file, which libheif
+// rejects. Offer the first thumbnail that actually decodes; if none does, report
+// "no thumbnail" so callers fall back to the main image instead of failing.
+HRESULT CHeicBitmapFrameDecode::CreateThumbnail(CHeicBitmapDecoder* decoder, heif::ImageHandle& parent, IWICBitmapSource** ppIThumbnail)
+{
+	std::vector<heif_item_id> ids = parent.get_list_of_thumbnail_IDs();
+	for (heif_item_id id : ids) {
+		CHeicBitmapFrameDecode* frame = nullptr;
+		try {
+			heif::ImageHandle thumbHandle = parent.get_thumbnail(id);
+			if (thumbHandle.empty()) {
+				continue;
+			}
+
+			DbgLog("CreateThumbnail: id=%d, width=%d, height=%d", id, thumbHandle.get_width(), thumbHandle.get_height());
+
+			frame = new(std::nothrow) CHeicBitmapFrameDecode(decoder, thumbHandle);
+			if (!frame) {
+				return E_OUTOFMEMORY;
+			}
+			frame->DecodeImage();
+		}
+		catch (...) {
+			DbgLog("CreateThumbnail: id=%d cannot be decoded, trying the next one", id);
+			if (frame) {
+				frame->Release();
+			}
+			continue;
+		}
+
+		*ppIThumbnail = frame;
+		return S_OK;
+	}
+
+	return WINCODEC_ERR_CODECNOTHUMBNAIL;
+}
