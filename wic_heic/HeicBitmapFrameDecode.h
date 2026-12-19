@@ -31,5 +31,7 @@ public:
 	virtual HRESULT STDMETHODCALLTYPE GetThumbnail(__RPC__deref_out_opt IWICBitmapSource **ppIThumbnail);
 
 	void DecodeImage();
+
 	static HRESULT CreateThumbnail(CHeicBitmapDecoder* decoder, heif::ImageHandle& parent, IWICBitmapSource** ppIThumbnail);
 };
+
