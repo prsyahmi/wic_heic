@@ -214,28 +214,7 @@ HRESULT STDMETHODCALLTYPE CHeicBitmapDecoder::GetThumbnail(__RPC__deref_out_opt 
 			return E_POINTER;
 		}
 
-		std::vector<heif_item_id> thumbIds = handle.get_list_of_thumbnail_IDs();
-		if (!thumbIds.size()) {
-			return WINCODEC_ERR_CODECNOTHUMBNAIL;
-		}
-
-		heif::ImageHandle thumbHandle = handle.get_thumbnail(thumbIds[0]);
-
-		DbgLog("GetThumbnail@handle: hasAlpha=%d, chromaBpp=%d, lumaBpp=%d, width=%d, height=%d, primary=%d",
-			thumbHandle.has_alpha_channel(),
-			thumbHandle.get_chroma_bits_per_pixel(),
-			thumbHandle.get_luma_bits_per_pixel(),
-			thumbHandle.get_width(),
-			thumbHandle.get_height(),
-			thumbHandle.is_primary_image()
-		);
-
-		CHeicBitmapFrameDecode* decoder = new(std::nothrow) CHeicBitmapFrameDecode(this, thumbHandle);
-		if (!decoder) {
-			return E_OUTOFMEMORY;
-		}
-
-		*ppIThumbnail = decoder;
+		return CHeicBitmapFrameDecode::CreateThumbnail(this, handle, ppIThumbnail);
 	}
 	catch (const heif::Error& ex)
 	{
