@@ -216,6 +216,63 @@ HRESULT STDMETHODCALLTYPE CHeicMetadataBlockReader::GetCount(__RPC__out UINT* pc
 	return S_OK;
 }
 
+// HEIF stores the display rotation in its own irot/imir boxes, and libheif applies
+// them when decoding, so the pixels this codec returns are already upright.
+// iPhones also write the rotation into the EXIF Orientation tag, so apps that honour
+// EXIF (e.g. the Windows Photos app) would rotate the picture a second time.
+// The HEIF spec gives irot precedence over EXIF, so report Orientation as 1 (normal).
+// tiffStart is the index of the TIFF header ("II"/"MM") in exif. Malformed data is
+// left untouched.
+static void NormalizeExifOrientation(std::vector<uint8_t>& exif, size_t tiffStart)
+{
+	if (tiffStart > exif.size() || exif.size() - tiffStart < 8) {
+		return;
+	}
+	uint8_t* tiff = exif.data() + tiffStart;
+	const size_t tiffSize = exif.size() - tiffStart;
+
+	bool littleEndian;
+	if (tiff[0] == 'I' && tiff[1] == 'I') {
+		littleEndian = true;
+	} else if (tiff[0] == 'M' && tiff[1] == 'M') {
+		littleEndian = false;
+	} else {
+		return;
+	}
+
+	auto read16 = [&](size_t pos) -> uint32_t {
+		return littleEndian
+			? (static_cast<uint32_t>(tiff[pos]) | (static_cast<uint32_t>(tiff[pos + 1]) << 8))
+			: ((static_cast<uint32_t>(tiff[pos]) << 8) | static_cast<uint32_t>(tiff[pos + 1]));
+	};
+	auto read32 = [&](size_t pos) -> uint32_t {
+		return littleEndian
+			? (read16(pos) | (read16(pos + 2) << 16))
+			: ((read16(pos) << 16) | read16(pos + 2));
+	};
+
+	if (read16(2) != 42) {
+		return;
+	}
+	const size_t ifd0 = read32(4);
+	if (ifd0 > tiffSize || tiffSize - ifd0 < 2) {
+		return;
+	}
+	const uint32_t count = read16(ifd0);
+	size_t entry = ifd0 + 2;
+	for (uint32_t i = 0; i < count; i++, entry += 12) {
+		if (entry > tiffSize || tiffSize - entry < 12) {
+			return;
+		}
+		// Tag 0x0112 Orientation, type 3 (SHORT), count 1: the value sits in the first 2 bytes
+		if (read16(entry) == 0x0112 && read16(entry + 2) == 3 && read32(entry + 4) == 1) {
+			tiff[entry + 8] = littleEndian ? 1 : 0;
+			tiff[entry + 9] = littleEndian ? 0 : 1;
+			return;
+		}
+	}
+}
+
 HRESULT STDMETHODCALLTYPE CHeicMetadataBlockReader::GetReaderByIndex(UINT nIndex, __RPC__deref_out_opt IWICMetadataReader** ppIMetadataReader)
 {
 	DbgLog("%s (nIndex=%u, ppIMetadataReader=%p)", __FUNCTION__, nIndex, ppIMetadataReader);
@@ -243,6 +300,14 @@ HRESULT STDMETHODCALLTYPE CHeicMetadataBlockReader::GetReaderByIndex(UINT nIndex
 	// without this check, buffer.size() - payloadOffset wraps around.
 	if (buffer.size() <= payloadOffset) {
 		return WINCODEC_ERR_BADMETADATAHEADER;
+	}
+	if (type == "Exif") {
+		// The 4-byte header is a big-endian offset from its end to the TIFF header.
+		const uint32_t tiffOffset = (static_cast<uint32_t>(buffer[0]) << 24) | (static_cast<uint32_t>(buffer[1]) << 16) |
+			(static_cast<uint32_t>(buffer[2]) << 8) | static_cast<uint32_t>(buffer[3]);
+		if (tiffOffset < buffer.size() - payloadOffset) {
+			NormalizeExifOrientation(buffer, payloadOffset + tiffOffset);
+		}
 	}
 	IStream* pStream = SHCreateMemStream(buffer.data() + payloadOffset, static_cast<UINT>(buffer.size() - payloadOffset));
 	if (!pStream) {
