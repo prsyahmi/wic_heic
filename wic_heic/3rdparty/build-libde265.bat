@@ -8,7 +8,7 @@ rem   build-kvazaar ARM64
 
 set B_TMP=%1
 set B_OUT=%~dp0_out\%1
-set B_VC=Visual Studio 17 2022
+set B_VC=Visual Studio 18 2026
 if "%1"=="x86" set B_BIT=Win32
 if "%1"=="x64" set B_BIT=x64
 if "%1"=="ARM64" set B_BIT=ARM64
