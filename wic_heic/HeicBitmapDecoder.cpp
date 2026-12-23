@@ -102,17 +102,17 @@ HRESULT STDMETHODCALLTYPE CHeicBitmapDecoder::Initialize(__RPC__in_opt IStream *
 	catch (const heif::Error& ex)
 	{
 		DbgLog("%s: heif exception %d, %d, %s", __FUNCTION__, ex.get_code(), ex.get_subcode(), ex.get_message());
-		return E_OUTOFMEMORY;
+		return WINCODEC_ERR_BADIMAGE;
 	}
 	catch (const std::exception& ex)
 	{
 		DbgLog("%s: exception %s", __FUNCTION__, ex.what());
-		return E_OUTOFMEMORY;
+		return WINCODEC_ERR_BADIMAGE;
 	}
 	catch (...)
 	{
 		DbgLog("%s: unknown exception", __FUNCTION__);
-		return E_OUTOFMEMORY;
+		return WINCODEC_ERR_BADIMAGE;
 	}
 
 	return S_OK;
