@@ -14,6 +14,7 @@ UtlReg::UtlReg()
 
 UtlReg::~UtlReg()
 {
+	CloseKey();
 }
 
 void UtlReg::CloseKey()
@@ -103,13 +104,10 @@ BOOL RegDelnodeRecurse(HKEY hKeyRoot, const std::string& subkey)
 	LONG lResult;
 	DWORD dwSize;
 	HKEY hKey;
-	DWORD index;
 
 	if (subkey.length() == 0) {
 		return FALSE;
 	}
-
-	sName.resize(MAX_PATH);
 
 	// First, see if we can delete the key without having
 	// to recurse.
@@ -133,24 +131,24 @@ BOOL RegDelnodeRecurse(HKEY hKeyRoot, const std::string& subkey)
 	// Check for an ending slash and add one if it is missing.
 	if (s.back() != '\\') s += '\\';
 
-	index = 0;
 	dwSize = MAX_PATH;
+	sName.resize(dwSize);
 	lResult = RegEnumValueA(hKey, 0, &sName[0], &dwSize, NULL, NULL, NULL, NULL);
 	if (lResult == ERROR_SUCCESS)
 	{
 		do {
 			sName.resize(dwSize);
-			std::string sub = s + sName;
 
 			RegDeleteValueA(hKey, sName.c_str());
 
 			dwSize = MAX_PATH;
+			sName.resize(dwSize);
 			lResult = RegEnumValueA(hKey, 0, &sName[0], &dwSize, NULL, NULL, NULL, NULL);
 		} while (lResult == ERROR_SUCCESS);
 	}
 
-	index = 0;
 	dwSize = MAX_PATH;
+	sName.resize(dwSize);
 	lResult = RegEnumKeyExA(hKey, 0, &sName[0], &dwSize, NULL, NULL, NULL, NULL);
 	if (lResult == ERROR_SUCCESS)
 	{
@@ -163,6 +161,7 @@ BOOL RegDelnodeRecurse(HKEY hKeyRoot, const std::string& subkey)
 			}
 
 			dwSize = MAX_PATH;
+			sName.resize(dwSize);
 			lResult = RegEnumKeyExA(hKey, 0, &sName[0], &dwSize, NULL, NULL, NULL, NULL);
 		} while (lResult == ERROR_SUCCESS);
 	}
@@ -170,7 +169,7 @@ BOOL RegDelnodeRecurse(HKEY hKeyRoot, const std::string& subkey)
 	RegCloseKey(hKey);
 
 	// Try again to delete the key.
-	lResult = RegDeleteKeyA(hKeyRoot, s.c_str());
+	lResult = RegDeleteKeyA(hKeyRoot, subkey.c_str());
 
 	if (lResult == ERROR_SUCCESS) {
 		return TRUE;
