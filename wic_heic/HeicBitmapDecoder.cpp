@@ -101,7 +101,7 @@ HRESULT STDMETHODCALLTYPE CHeicBitmapDecoder::Initialize(__RPC__in_opt IStream *
 	}
 	catch (const heif::Error& ex)
 	{
-		DbgLog("%s: heif exception %d, %d, %s", __FUNCTION__, ex.get_code(), ex.get_subcode(), ex.get_message());
+		DbgLog("%s: heif exception %d, %d, %s", __FUNCTION__, ex.get_code(), ex.get_subcode(), ex.get_message().c_str());
 		return WINCODEC_ERR_BADIMAGE;
 	}
 	catch (const std::exception& ex)
