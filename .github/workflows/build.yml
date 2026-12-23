@@ -5,8 +5,6 @@ on:
     branches: [ "master" ]
     tags:
       - "v*.*"
-    paths-ignore:
-      - '**.md'
   pull_request:
     branches: [ "master" ]
 
@@ -18,7 +16,62 @@ permissions:
   contents: write
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      changelog: ${{ steps.filter.outputs.changelog }}
+      relevant: ${{ steps.filter.outputs.relevant }}
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+
+    - name: Check changed files
+      id: filter
+      shell: bash
+      run: |
+        ZERO="0000000000000000000000000000000000000000"
+        if [ "${{ github.event_name }}" == "pull_request" ]; then
+          BEFORE="${{ github.event.pull_request.base.sha }}"
+          AFTER="${{ github.event.pull_request.head.sha }}"
+        else
+          BEFORE="${{ github.event.before }}"
+          AFTER="${{ github.event.after }}"
+        fi
+
+        CHANGED=false
+        RELEVANT=true
+        if [ "$AFTER" == "$ZERO" ]; then
+          # Branch/tag deleted, nothing to do
+          echo "Ref deleted, skipping"
+          RELEVANT=false
+        elif [ "${{ github.ref_type }}" == "tag" ] || [ "$BEFORE" == "$ZERO" ]; then
+          # Tag push (e.g. tag creation/move) or new ref: treat as changed
+          CHANGED=true
+        else
+          FILES=$(git diff --name-only "$BEFORE" "$AFTER")
+          echo "Changed files:"
+          echo "$FILES"
+
+          if echo "$FILES" | grep -qx "CHANGELOG_LATEST.md"; then
+            CHANGED=true
+          fi
+
+          # Ignore pushes that only touch other *.md files
+          NON_MD=$(echo "$FILES" | grep -v '\.md$' || true)
+          if [ -z "$NON_MD" ]; then
+            RELEVANT=$CHANGED
+          fi
+        fi
+
+        echo "CHANGELOG_LATEST.md changed: $CHANGED"
+        echo "Relevant changes: $RELEVANT"
+        echo "changelog=$CHANGED" >> "$GITHUB_OUTPUT"
+        echo "relevant=$RELEVANT" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
     runs-on: windows-2022
 
     steps:
@@ -117,13 +170,13 @@ jobs:
         retention-days: 1
 
     - name: Zip build files
-      if: ${{ github.event_name != 'pull_request' }}
+      if: ${{ github.event_name != 'pull_request' && needs.changes.outputs.changelog == 'true' }}
       shell: cmd
       run: |
         7z a -tzip WicHeic-${{ steps.version.outputs.THIS_VERSION }}.zip "(Build)/"
 
     - name: Version Tagging
-      if: ${{ github.event_name != 'pull_request' }}
+      if: ${{ github.event_name != 'pull_request' && needs.changes.outputs.changelog == 'true' }}
       run: |
         Rename-Item -Path ".\(Build)\x64\Release\en-US\WicHeic.msi" -NewName "WicHeic_v${{ steps.version.outputs.THIS_VERSION }}-x64.msi"
         Rename-Item -Path ".\(Build)\x86\Release\en-US\WicHeic.msi" -NewName "WicHeic_v${{ steps.version.outputs.THIS_VERSION }}-x86.msi"
@@ -131,7 +184,7 @@ jobs:
 
     - name: Release
       uses: softprops/action-gh-release@v3
-      if: ${{ github.event_name != 'pull_request' }}
+      if: ${{ github.event_name != 'pull_request' && needs.changes.outputs.changelog == 'true' }}
       with:
         tag_name: v${{ steps.version.outputs.THIS_VERSION }}
         previous_tag: ${{ steps.version.outputs.PREV_TAG }}
