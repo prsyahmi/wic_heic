@@ -75,8 +75,8 @@ HRESULT RegisterDecoder(const std::wstring& dllPath)
 		regDecoder.CreateKeyTree(HKEY_CLASSES_ROOT, "CLSID\\" S_CLSID_HEICDecoder "\\Formats\\{6fddc324-4e03-4bfe-b185-3d77768dc90d}");
 
 		struct TPattern {
-			char* Mask;
-			char* Pattern;
+			const char* Mask;
+			const char* Pattern;
 			DWORD Size;
 			DWORD Offset;
 		};

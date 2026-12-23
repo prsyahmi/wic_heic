@@ -13,7 +13,7 @@ private:
     {
     }
 
-    ~CEnumUnknown()
+    virtual ~CEnumUnknown()
     {
         for (IUnknown* p : m_items)
         {
