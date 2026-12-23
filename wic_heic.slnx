@@ -4,9 +4,9 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="Installer/Installer.wixproj" Type="b7dd6f7e-def8-4e67-b5b7-07ef123db6f0">
-    <Build Solution="*|ARM64" Project="false" />
+  <Project Path="Installer/Installer.wixproj" Type="b7dd6f7e-def8-4e67-b5b7-07ef123db6f0" />
+  <Project Path="wictest/wictest.vcxproj" Id="d46f941b-d7b0-4ab4-9f79-bf3aec8a6ccd">
+    <Build Solution="Release|*" Project="false" />
   </Project>
-  <Project Path="wictest/wictest.vcxproj" Id="d46f941b-d7b0-4ab4-9f79-bf3aec8a6ccd" />
   <Project Path="wic_heic/wic_heic.vcxproj" Id="11e0adcd-9f19-47e1-8e5d-ecadd6a25146" />
 </Solution>

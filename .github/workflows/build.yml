@@ -26,53 +26,63 @@ jobs:
       with:
         fetch-depth: 0
 
-    - name: Check changed files
+    - name: Check changelog and relevant changes
       id: filter
       shell: bash
       run: |
-        ZERO="0000000000000000000000000000000000000000"
-        if [ "${{ github.event_name }}" == "pull_request" ]; then
-          BEFORE="${{ github.event.pull_request.base.sha }}"
-          AFTER="${{ github.event.pull_request.head.sha }}"
-        else
-          BEFORE="${{ github.event.before }}"
-          AFTER="${{ github.event.after }}"
-        fi
+        set -euo pipefail
 
-        CHANGED=false
-        RELEVANT=true
-        if [ "$AFTER" == "$ZERO" ]; then
-          # Branch/tag deleted, nothing to do
-          echo "Ref deleted, skipping"
-          RELEVANT=false
-        elif [ "${{ github.ref_type }}" == "tag" ] || [ "$BEFORE" == "$ZERO" ]; then
-          # Tag push (e.g. tag creation/move) or new ref: treat as changed
-          CHANGED=true
-        else
-          FILES=$(git diff --name-only "$BEFORE" "$AFTER")
-          echo "Changed files:"
-          echo "$FILES"
+        zero=0000000000000000000000000000000000000000
+        empty_tree=$(git hash-object -t tree /dev/null)
 
-          if echo "$FILES" | grep -qx "CHANGELOG_LATEST.md"; then
-            CHANGED=true
-          fi
+        case "$GITHUB_EVENT_NAME" in
+          pull_request)
+            base=$(jq -r '.pull_request.base.sha' "$GITHUB_EVENT_PATH")
+            head=$(jq -r '.pull_request.head.sha' "$GITHUB_EVENT_PATH")
 
-          # Ignore pushes that only touch other *.md files
-          NON_MD=$(echo "$FILES" | grep -v '\.md$' || true)
-          if [ -z "$NON_MD" ]; then
-            RELEVANT=$CHANGED
-          fi
-        fi
+            git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --no-tags origin "$base"
+            if ! git cat-file -e "$head^{commit}" 2>/dev/null; then
+              pr_number=$(jq -r '.number' "$GITHUB_EVENT_PATH")
+              git fetch --no-tags origin "refs/pull/$pr_number/head"
+              git cat-file -e "$head^{commit}" 2>/dev/null || git fetch --no-tags origin "$head"
+            fi
+            diff_range="$base...$head"
+            ;;
+          push)
+            before=$(jq -r '.before' "$GITHUB_EVENT_PATH")
+            after=$(jq -r '.after' "$GITHUB_EVENT_PATH")
 
-        echo "CHANGELOG_LATEST.md changed: $CHANGED"
-        echo "Relevant changes: $RELEVANT"
-        echo "changelog=$CHANGED" >> "$GITHUB_OUTPUT"
-        echo "relevant=$RELEVANT" >> "$GITHUB_OUTPUT"
+            for sha in "$before" "$after"; do
+              if [[ "$sha" != "$zero" ]] && ! git cat-file -e "$sha^{commit}" 2>/dev/null; then
+                git fetch --no-tags origin "$sha"
+              fi
+            done
+
+            [[ "$before" == "$zero" ]] && before="$empty_tree"
+            [[ "$after" == "$zero" ]] && after="$empty_tree"
+            diff_range="$before $after"
+            ;;
+          *)
+            echo "::error::Unsupported event: $GITHUB_EVENT_NAME"
+            exit 1
+            ;;
+        esac
+
+        changelog=false
+        relevant=false
+
+        while IFS= read -r -d '' file; do
+          [[ "$file" == "CHANGELOG_LATEST.md" ]] && changelog=true
+          [[ "$file" != *.md ]] && relevant=true
+        done < <(git diff --no-renames --name-only -z $diff_range)
+
+        echo "changelog=$changelog" >> "$GITHUB_OUTPUT"
+        echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
 
   build:
     needs: changes
     if: needs.changes.outputs.relevant == 'true'
-    runs-on: windows-2022
+    runs-on: windows-2025
 
     steps:
     - uses: actions/checkout@v6
@@ -101,7 +111,7 @@ jobs:
       uses: microsoft/setup-msbuild@v1.0.2
 
     - name: Restore NuGet Packages
-      run: msbuild /t:Restore ${{env.SOLUTION_FILE_PATH}}
+      run: msbuild /t:Restore /p:Configuration=${{env.BUILD_CONFIGURATION}} /p:Platform=x64 ${{env.SOLUTION_FILE_PATH}}
 
     - name: 3rd party build
       working-directory: ${{env.GITHUB_WORKSPACE}}
