@@ -304,8 +304,30 @@ void CHeicBitmapFrameDecode::DecodeImage()
 		throw std::exception("Bad image handle");
 	}
 
-	// Set both to undefined to use original one
-	m_Image = m_Handle.decode_image(heif_colorspace_RGB, m_chroma);
+	// Decode through the C API instead of heif::ImageHandle::decode_image(): the C++
+	// wrapper always passes nullptr options (its DecodingOptions stub exposes no
+	// fields), so ignore_transformations is only reachable here. With the flag set,
+	// libheif skips the geometric transforms stored in the file (irot/imir/clap:
+	// rotation, mirroring, cropping) and returns pixels in stored orientation.
+	heif_decoding_options* options = heif_decoding_options_alloc();
+	if (!options) {
+		throw std::exception("Unable to allocate decoding options");
+	}
+	options->ignore_transformations = 1;
+
+	heif_image* rawImage = nullptr;
+	heif_error err = heif_decode_image(m_Handle.get_raw_image_handle(),
+		&rawImage,
+		heif_colorspace_RGB,
+		m_chroma,
+		options);
+	heif_decoding_options_free(options);
+
+	if (err.code != heif_error_Ok) {
+		throw heif::Error(err);
+	}
+
+	m_Image = heif::Image(rawImage);
 	m_PlaneInterleaved = m_Image.get_plane2(heif_channel_interleaved, &m_Stride);
 
 	DbgLog("Decode: (chroma=%d, bpp=%d, stride=%d)",
