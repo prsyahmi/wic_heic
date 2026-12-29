@@ -220,60 +220,78 @@ HRESULT STDMETHODCALLTYPE CHeicMetadataBlockReader::GetReaderByIndex(UINT nIndex
 {
 	DbgLog("%s (nIndex=%u, ppIMetadataReader=%p)", __FUNCTION__, nIndex, ppIMetadataReader);
 
-	if (!ppIMetadataReader) {
-		return E_POINTER;
-	}
+    try
+    {
+        if (!ppIMetadataReader) {
+            return E_POINTER;
+        }
 
-	*ppIMetadataReader = nullptr;
+        *ppIMetadataReader = nullptr;
 
-	if (nIndex >= m_MetadataBlock.size()) {
-		return E_INVALIDARG;
-	}
+        if (nIndex >= m_MetadataBlock.size()) {
+            return E_INVALIDARG;
+        }
 
-	std::vector<uint8_t> buffer = m_Handle.get_metadata(m_MetadataBlock[nIndex]);
-	std::string type = m_Handle.get_metadata_type(m_MetadataBlock[nIndex]);
-	size_t payloadOffset = 0;
-	GUID metadataType = GUID_MetadataFormatXMP;
+        std::vector<uint8_t> buffer = m_Handle.get_metadata(m_MetadataBlock[nIndex]);
+        std::string type = m_Handle.get_metadata_type(m_MetadataBlock[nIndex]);
+        size_t payloadOffset = 0;
+        GUID metadataType = GUID_MetadataFormatXMP;
 
-	if (type == "Exif") {
-		payloadOffset = 4;
-		metadataType = GUID_MetadataFormatApp1;
-	}
-	// A malformed file can carry an Exif block shorter than its 4-byte header;
-	// without this check, buffer.size() - payloadOffset wraps around.
-	if (buffer.size() <= payloadOffset) {
+        if (type == "Exif") {
+            payloadOffset = 4;
+            metadataType = GUID_MetadataFormatApp1;
+        }
+        // A malformed file can carry an Exif block shorter than its 4-byte header;
+        // without this check, buffer.size() - payloadOffset wraps around.
+        if (buffer.size() <= payloadOffset) {
+            return WINCODEC_ERR_BADMETADATAHEADER;
+        }
+        IStream* pStream = SHCreateMemStream(buffer.data() + payloadOffset, static_cast<UINT>(buffer.size() - payloadOffset));
+        if (!pStream) {
+            return E_OUTOFMEMORY;
+        }
+
+        HRESULT hr = S_OK;
+        IWICComponentFactory* pFactory = nullptr;
+
+        hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&pFactory));
+
+        if (!SUCCEEDED(hr)) {
+            pStream->Release();
+            return hr;
+        }
+
+        hr = pFactory->CreateMetadataReader(
+            metadataType,
+            nullptr,
+            WICPersistOptionDefault,
+            pStream,
+            ppIMetadataReader
+        );
+
+        DbgLog("%s -> hr=0x%08X, *ppIMetadataReader=%p, totalBlock=%d, payloadSize=%d, payloadOffset=%d", __FUNCTION__,
+            hr, *ppIMetadataReader, (int)m_MetadataBlock.size(), (int)buffer.size(), (int)payloadOffset);
+
+        pFactory->Release();
+        pStream->Release();
+
+        return hr;
+    }
+	catch (const heif::Error& ex)
+	{
+		Log("%s: heif exception %d, %d, %s", __FUNCTION__, ex.get_code(), ex.get_subcode(), ex.get_message().c_str());
 		return WINCODEC_ERR_BADMETADATAHEADER;
 	}
-	IStream* pStream = SHCreateMemStream(buffer.data() + payloadOffset, static_cast<UINT>(buffer.size() - payloadOffset));
-	if (!pStream) {
-		return E_OUTOFMEMORY;
+	catch (const std::exception& ex)
+	{
+		Log("%s: exception %s", __FUNCTION__, ex.what());
+		return WINCODEC_ERR_BADMETADATAHEADER;
 	}
-
-	HRESULT hr = S_OK;
-	IWICComponentFactory* pFactory = nullptr;
-
-	hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&pFactory));
-
-	if (!SUCCEEDED(hr)) {
-		pStream->Release();
-		return hr;
+	catch (...)
+	{
+		Log("%s: unknown exception", __FUNCTION__);
+		return WINCODEC_ERR_BADMETADATAHEADER;
 	}
-
-	hr = pFactory->CreateMetadataReader(
-		metadataType,
-		nullptr,
-        WICPersistOptionDefault,
-		pStream,
-		ppIMetadataReader
-	);
-
-	DbgLog("%s -> hr=0x%08X, *ppIMetadataReader=%p, totalBlock=%d, payloadSize=%d, payloadOffset=%d", __FUNCTION__,
-		hr, *ppIMetadataReader, (int)m_MetadataBlock.size(), (int)buffer.size(), (int)payloadOffset);
-
-	pFactory->Release();
-	pStream->Release();
-
-	return hr;
 }
 
 HRESULT STDMETHODCALLTYPE CHeicMetadataBlockReader::GetEnumerator(__RPC__deref_out_opt IEnumUnknown** ppIEnumMetadata)
