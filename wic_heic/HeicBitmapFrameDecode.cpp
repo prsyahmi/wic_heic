@@ -244,7 +244,7 @@ HRESULT STDMETHODCALLTYPE CHeicBitmapFrameDecode::GetMetadataQueryReader(__RPC__
 		return E_POINTER;
 	}
 
-	CHeicMetadataBlockReader* pMetadataBlockReader = new(std::nothrow) CHeicMetadataBlockReader(this->m_Handle);
+	CHeicMetadataBlockReader* pMetadataBlockReader = new(std::nothrow) CHeicMetadataBlockReader(this->m_pDecoder, this->m_Handle);
 	if (!pMetadataBlockReader) {
 		return E_OUTOFMEMORY;
 	}

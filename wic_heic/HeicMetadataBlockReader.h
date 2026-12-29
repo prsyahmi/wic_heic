@@ -7,8 +7,10 @@ private:
 	heif::ImageHandle m_Handle;
 	std::vector<heif_item_id> m_MetadataBlock;
 
+	CHeicBitmapDecoder* m_pDecoder;
+
 public:
-	CHeicMetadataBlockReader(heif::ImageHandle handle);
+	CHeicMetadataBlockReader(CHeicBitmapDecoder* decoder, heif::ImageHandle handle);
 	virtual ~CHeicMetadataBlockReader();
 
 	virtual HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObject);

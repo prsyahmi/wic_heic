@@ -1,5 +1,7 @@
 #include "stdafx.h"
 #include "wic_heic.h"
+#include "HeifStreamReader.h"
+#include "HeicBitmapDecoder.h"
 #include "HeicMetadataBlockReader.h"
 
 
@@ -137,15 +139,27 @@ public:
     }
 };
 
-CHeicMetadataBlockReader::CHeicMetadataBlockReader(heif::ImageHandle handle)
+CHeicMetadataBlockReader::CHeicMetadataBlockReader(CHeicBitmapDecoder* decoder, heif::ImageHandle handle)
 	: m_Count(1)
 	, m_Handle(handle)
+	, m_pDecoder(decoder)
 {
+	DbgLog("%s", __FUNCTION__);
+
+	if (m_pDecoder) {
+		m_pDecoder->AddRef();
+	}
+
 	m_MetadataBlock = m_Handle.get_list_of_metadata_block_IDs();
 }
 
 CHeicMetadataBlockReader::~CHeicMetadataBlockReader()
 {
+	DbgLog("%s", __FUNCTION__);
+
+	if (m_pDecoder) {
+		m_pDecoder->Release();
+	}
 }
 
 ULONG STDMETHODCALLTYPE CHeicMetadataBlockReader::AddRef(void)
