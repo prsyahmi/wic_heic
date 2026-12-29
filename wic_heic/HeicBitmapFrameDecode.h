@@ -32,6 +32,13 @@ public:
 
 	void DecodeImage();
 
+	// Pixel dimensions of the image DecodeImage() actually produces. DecodeImage()
+	// decodes with ignore_transformations, so the buffer holds the stored image whose
+	// extent is the 'ispe' size. heif::ImageHandle::get_width()/get_height() instead
+	// report the size after irot/imir/clap are applied, which does not match these
+	// pixels and would make CopyPixels() read out of bounds for rotated/cropped files.
+	void GetStoredSize(int& width, int& height) const;
+
 	static HRESULT CreateThumbnail(CHeicBitmapDecoder* decoder, heif::ImageHandle& parent, IWICBitmapSource** ppIThumbnail);
 };
 

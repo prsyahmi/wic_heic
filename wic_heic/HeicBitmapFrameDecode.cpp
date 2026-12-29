@@ -132,6 +132,23 @@ ULONG STDMETHODCALLTYPE CHeicBitmapFrameDecode::Release(void)
 	return n;
 }
 
+void CHeicBitmapFrameDecode::GetStoredSize(int& width, int& height) const
+{
+	// DecodeImage() ignores the file's geometric transforms, so the pixel buffer is the
+	// stored image. Its extent is the 'ispe' size, not the post-transform size reported by
+	// get_width()/get_height() (which apply irot/imir/clap and may even swap width/height).
+	int w = m_Handle.get_ispe_width();
+	int h = m_Handle.get_ispe_height();
+	if (w <= 0 || h <= 0) {
+		// No 'ispe' box (malformed file): fall back to the handle size so we still
+		// report something rather than zero.
+		w = m_Handle.get_width();
+		h = m_Handle.get_height();
+	}
+	width = w;
+	height = h;
+}
+
 HRESULT STDMETHODCALLTYPE CHeicBitmapFrameDecode::GetSize(__RPC__out UINT *puiWidth, __RPC__out UINT *puiHeight)
 {
 	DbgLog("%s", __FUNCTION__);
@@ -140,8 +157,11 @@ HRESULT STDMETHODCALLTYPE CHeicBitmapFrameDecode::GetSize(__RPC__out UINT *puiWi
 		return E_POINTER;
 	}
 
-	*puiWidth = static_cast<UINT>(m_Handle.get_width());
-	*puiHeight = static_cast<UINT>(m_Handle.get_height());
+	int w = 0;
+	int h = 0;
+	GetStoredSize(w, h);
+	*puiWidth = static_cast<UINT>(w);
+	*puiHeight = static_cast<UINT>(h);
 
 	return S_OK;
 }
@@ -201,8 +221,13 @@ HRESULT STDMETHODCALLTYPE CHeicBitmapFrameDecode::CopyPixels(__RPC__in_opt const
 	WICRect rc;
 	rc.X = 0;
 	rc.Y = 0;
-	rc.Width = m_Handle.get_width();
-	rc.Height = m_Handle.get_height();
+	// Use the stored (ispe) dimensions to match the ignore_transformations decode;
+	// go through locals because WICRect's field types vary across SDK versions.
+	int storedW = 0;
+	int storedH = 0;
+	GetStoredSize(storedW, storedH);
+	rc.Width = storedW;
+	rc.Height = storedH;
 
 	if (prc) {
 		rc = *prc;
