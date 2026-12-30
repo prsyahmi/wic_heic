@@ -1,7 +1,10 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-	<Package Id="prsyahmi.WicHeic" Name="WicHeic" Manufacturer="WicHeic" Version="1.0.0">
+	<Package Id="prsyahmi.WicHeic" Name="WicHeic" Manufacturer="Syahmi Azhar" Version="1.0.0">
 		<MajorUpgrade DowngradeErrorMessage="!(loc.DowngradeError)" />
 		<Media Id="1" Cabinet="WicHeic.cab" EmbedCab="yes"></Media>
+
+		<Icon Id="WicHeic.ico" SourceFile="WicHeic.ico" />
+		<Property Id="ARPPRODUCTICON" Value="WicHeic.ico" />
 
 		<ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
 		<UI>
