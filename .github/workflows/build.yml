@@ -155,6 +155,22 @@ jobs:
         $VER='${{ steps.version.outputs.THIS_VERSION }}'.Replace('v','')
         (Get-Content Package.wxs).Replace('1.0.0', $VER) | Set-Content Package.wxs
 
+    - name: Update wic_heic.rc version
+      run: |
+        $VER = '${{ steps.version.outputs.THIS_VERSION }}'.Replace('v','')
+        $parts = $VER.Split('.')
+        while ($parts.Count -lt 4) { $parts += '0' }
+        $numVer = $parts -join ','
+        $strVer = $parts -join '.'
+        $rcPath = 'wic_heic\wic_heic.rc'
+        $content = Get-Content $rcPath -Raw -Encoding Unicode
+        $content = $content -replace '\bFILEVERSION\s+[\d,.]+', "FILEVERSION $numVer"
+        $content = $content -replace '\bPRODUCTVERSION\s+[\d,.]+', "PRODUCTVERSION $numVer"
+        $content = $content -replace '(VALUE\s+"FileVersion",\s*)"[^"]*"', ('${1}' + '"' + $strVer + '"')
+        $content = $content -replace '(VALUE\s+"ProductVersion",\s*)"[^"]*"', ('${1}' + '"' + $strVer + '"')
+        Set-Content $rcPath -Value $content -Encoding Unicode -NoNewline
+        Write-Host "wic_heic.rc version set to $strVer ($numVer)"
+
     - name: Build x86
       working-directory: ${{env.GITHUB_WORKSPACE}}
       # Add additional options to the MSBuild command line here (like platform or verbosity level).
